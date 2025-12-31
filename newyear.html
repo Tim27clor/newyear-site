@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Таймер до Нового года</title>
+  <meta name="description" content="Счётчик до Нового года — стильная новогодняя страница с падающим снегом.">
+  <meta name="theme-color" content="#071329">
+  <meta property="og:title" content="До Нового года">
+  <meta property="og:description" content="Отсчёт до Нового года, снег и праздничное оформление.">
+  <link rel="stylesheet" href="styles.css">
+  <style>
+    /* Локальные шрифты (скачаны в assets/fonts) */
+    @font-face{font-family:'Montserrat';src:url('assets/fonts/montserrat-400.woff2') format('woff2');font-weight:400;font-style:normal;font-display:swap}
+    @font-face{font-family:'Montserrat';src:url('assets/fonts/montserrat-700.woff2') format('woff2');font-weight:700;font-style:normal;font-display:swap}
+    @font-face{font-family:'Montserrat';src:url('assets/fonts/montserrat-800.woff2') format('woff2');font-weight:800;font-style:normal;font-display:swap}
+    :root{--bg1:#0f172a;--bg2:#071329;--accent:#F59E0B;--muted:#cbd5e1}
+    html,body{height:100%}
+    body{margin:0;font-family:'Montserrat', system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial; background: radial-gradient(ellipse at top,#0b1220 0%,#071329 40%,#04111f 100%), linear-gradient(180deg,var(--bg1),var(--bg2)); color:#fff;overflow-x:hidden}
+    /* twinkle stars */
+    .stars{position:fixed;inset:0;pointer-events:none;background-image:radial-gradient(2px 2px #fff, transparent 50%), radial-gradient(1px 1px rgba(255,255,255,0.8), transparent 50%); background-size:400px 400px,200px 200px;opacity:0.25;mix-blend-mode:screen;animation:twinkle 6s linear infinite}
+    @keyframes twinkle{0%{opacity:0.2}50%{opacity:0.4}100%{opacity:0.2}}
+    .timer-page{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:2rem;position:relative}
+    .timer-card{background:linear-gradient(180deg, rgba(255,255,255,0.06), rgba(255,255,255,0.03));backdrop-filter:blur(6px);padding:2rem;border-radius:14px;box-shadow:0 10px 30px rgba(2,6,23,0.6);max-width:720px;width:100%;text-align:center;border:1px solid rgba(255,255,255,0.06)}
+    .timer-title{font-size:2rem;margin:0 0 0.5rem;color:var(--accent);letter-spacing:0.4px}
+    .now-time{color:var(--muted);margin-bottom:1rem}
+    .countdown{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-top:6px}
+    .countdown .unit{background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));padding:18px;border-radius:10px;min-width:96px;border:1px solid rgba(255,255,255,0.03)}
+    .countdown .num{font-weight:800;font-size:1.8rem}
+    .countdown .label{font-size:0.85rem;color:var(--muted);margin-top:6px}
+    .final-msg{font-size:1.25rem;margin-top:1rem;color:var(--accent);font-weight:700}
+    /* snowflakes (simple white dots — без эмодзи) */
+    .snowflake{position:fixed;top:-10px;width:12px;height:12px;background:rgba(255,255,255,0.92);opacity:0.9;border-radius:50%;pointer-events:none;animation:fall linear infinite;box-shadow:0 0 6px rgba(255,255,255,0.12)}
+    @keyframes fall{0%{transform:translateY(-10vh)}100%{transform:translateY(110vh)}}
+
+    /* celebration glow */
+    body.celebrate .timer-card{box-shadow:0 20px 60px rgba(245,158,11,0.18), 0 6px 20px rgba(99,102,241,0.06)}
+    body.celebrate .final-msg{transform:scale(1.05);text-shadow:0 6px 20px rgba(245,158,11,0.25)}
+  </style>
+</head>
+<body>
+  <main class="timer-page">
+    <div class="stars" aria-hidden="true"></div>
+    <section class="timer-card">
+      <h1 class="timer-title">До Нового года</h1>
+      <div class="now-time" id="moscowTime">Текущее время: —</div>
+
+      <div class="countdown" id="countdown">
+        <div class="unit">
+          <div class="num" id="days">0</div>
+          <div class="label">Дней</div>
+        </div>
+        <div class="unit">
+          <div class="num" id="hours">00</div>
+          <div class="label">Часов</div>
+        </div>
+        <div class="unit">
+          <div class="num" id="minutes">00</div>
+          <div class="label">Минут</div>
+        </div>
+        <div class="unit">
+          <div class="num" id="seconds">00</div>
+          <div class="label">Секунд</div>
+        </div>
+      </div>
+
+      <div class="final-msg" id="finalMsg" aria-live="polite"></div>
+
+
+    </section>
+  </main>
+
+  <script>
+    // Получаем текущее время в часовом поясе Europe/Moscow
+    function getMoscowNow() {
+      // toLocaleString с timeZone возвращает строку в локальном формате времени в указанной TZ;
+      // передаём её в Date для получения правильного объекта Date (в текущей среде).
+      return new Date(new Date().toLocaleString('en-US', { timeZone: 'Europe/Moscow' }));
+    }
+
+    function getNextMoscowNewYearTimestamp() {
+      let mNow = getMoscowNow();
+      let year = mNow.getFullYear();
+      // В Москве Новый год наступает в 00:00 1 января этого года (по московскому времени).
+      // Соответствующее время в UTC = 00:00 (local) - 3 часа, т.к. Moscow = UTC+3 (в настоящее время без перехода на летнее время).
+      // Сначала составим UTC-временную метку для 1 янв текущего года в 00:00 Moscow:
+      let targetUTC = Date.UTC(year, 0, 1, 0, 0, 0) - (3 * 60 * 60 * 1000);
+      // Если уже прошёл — берем следующий год
+      if (mNow.getTime() >= targetUTC) {
+        year += 1;
+        targetUTC = Date.UTC(year, 0, 1, 0, 0, 0) - (3 * 60 * 60 * 1000);
+      }
+      return targetUTC;
+    }
+
+    function pad(n) { return String(n).padStart(2, '0'); }
+
+    const elDays = document.getElementById('days');
+    const elHours = document.getElementById('hours');
+    const elMinutes = document.getElementById('minutes');
+    const elSeconds = document.getElementById('seconds');
+    const elMoscowTime = document.getElementById('moscowTime');
+    const elFinal = document.getElementById('finalMsg');
+
+    let targetTimestamp = getNextMoscowNewYearTimestamp();
+
+    function update() {
+      // актуализируем Moscow-дату и показываем её
+      const mNow = getMoscowNow();
+      elMoscowTime.textContent = 'Текущее время: ' + mNow.toLocaleString('ru-RU', { timeZone: 'Europe/Moscow' });
+
+      const now = Date.now();
+      let diff = targetTimestamp - now; // миллисекунды
+
+      if (diff <= 0) {
+        // Если достигли/перешли момент — обновляем цель и показываем сообщение
+        elDays.textContent = '0';
+        elHours.textContent = '00';
+        elMinutes.textContent = '00';
+        elSeconds.textContent = '00';
+        elFinal.textContent = 'С Новым годом!';
+        // праздничный эффект: включаем класс и создаём снежинки
+        document.body.classList.add('celebrate');
+        for (let i = 0; i < 30; i++) createSnowflake();
+        // Перенастроим цель и уберём эффект через 8 секунд
+        setTimeout(() => {
+          targetTimestamp = getNextMoscowNewYearTimestamp();
+          elFinal.textContent = '';
+          document.body.classList.remove('celebrate');
+        }, 8000);
+        return;
+      }
+
+      const seconds = Math.floor(diff / 1000) % 60;
+      const minutes = Math.floor(diff / (1000 * 60)) % 60;
+      const hours = Math.floor(diff / (1000 * 60 * 60)) % 24;
+      const days = Math.floor(diff / (1000 * 60 * 60 * 24));
+
+      elDays.textContent = days;
+      elHours.textContent = pad(hours);
+      elMinutes.textContent = pad(minutes);
+      elSeconds.textContent = pad(seconds);
+    }
+
+    // Первый вызов и интервал в 1 секунду
+    update();
+    setInterval(update, 1000);
+
+    // Создаём снежинку (белая точка, без эмодзи)
+    function createSnowflake() {
+      const flake = document.createElement('div');
+      flake.className = 'snowflake';
+      flake.style.left = Math.random() * 100 + 'vw';
+      const size = (Math.random() * 12 + 6);
+      flake.style.width = size + 'px';
+      flake.style.height = size + 'px';
+      flake.style.opacity = (0.5 + Math.random() * 0.5).toFixed(2);
+      flake.style.animationDuration = (6 + Math.random() * 6) + 's';
+      document.body.appendChild(flake);
+      setTimeout(() => flake.remove(), (parseFloat(flake.style.animationDuration) * 1000) + 1000);
+    }
+
+    // Периодическое появление снежинок
+    setInterval(() => { if (Math.random() < 0.6) createSnowflake(); }, 700);
+
+
+  </script>
+</body>
+</html>
